@@ -58,51 +58,53 @@ Built on a refurbished enterprise tower desktop for a total investment of **~₹
 ## 2. System Architecture Overview
 
 ```mermaid
-graph TD
-    subgraph Client_Access ["Client Access Layer"]
+flowchart TD
+    subgraph Client_Access["Client Access Layer"]
         LAN["Gigabit Home LAN<br/>192.168.*.*/24 (1000 Mb/s)"]
         WAN["Tailscale Mesh VPN<br/>100.*.*.* (4-Tier Zero-Trust ACLs)"]
     end
 
-    subgraph Host_System ["Host: HP EliteDesk 800 G3 TWR (16 GB DDR4 / i5-7500)"]
+    subgraph Host_System["Host: HP EliteDesk 800 G3 TWR (16 GB DDR4, i5-7500)"]
         OS["Debian 13.8 Trixie<br/>Kernel 7.3.4+deb13-amd64"]
-        OMV["OpenMediaVault 8.8.4-1<br/>Samba 4.22.11 | Avahi | WSDD | Collectd"]
+        OMV["OpenMediaVault 8.8.4-1<br/>Samba 4.22.11 · Avahi · WSDD · Collectd"]
         MODS["mods-downloader.service<br/>Python 3 Direct Stream (:8099)"]
 
-        subgraph Storage_Engine ["Storage & Parity Engine"]
-            NVME["256 GB NVMe SSD<br/>OS (/) + 150 GB Write Cache (/mnt/cache)"]
-            POOL["MergerFS 2.42 Union Pool<br/>/srv/mergerfs/mainstor (8.2 TiB)"]
+        subgraph Storage_Engine["Storage and Parity Engine"]
+            NVME["256 GB NVMe SSD<br/>OS / and 150 GB Cache (/mnt/cache)"]
+            POOL["MergerFS 2.42 Union Pool<br/>Pool: /srv/mergerfs/mainstor (8.2 TiB)"]
             D1[("data1<br/>3.0 TB ext4")]
             D2[("data2<br/>3.0 TB ext4")]
             D3[("data3<br/>3.0 TB ext4")]
             PARITY[("parity<br/>4.0 TB SnapRAID 12.4")]
         end
 
-        subgraph Docker_Platform ["Docker CE 29.10.1 (13 Active Containers)"]
-            PIHOLE["Pi-hole v6<br/>DNS :53 | Web :8085"]
-            HASS["Home Assistant 2026.9<br/>host net :8123 | D-Bus"]
+        subgraph Docker_Platform["Docker CE 29.10.1 - 13 Active Containers"]
+            PIHOLE["Pi-hole v6<br/>DNS :53 · Web :8085"]
+            HASS["Home Assistant 2026.9<br/>host net :8123 · D-Bus"]
             JELLY["Jellyfin 10.11.8<br/>Intel QSV (/dev/dri) :8096"]
-            ARR["*arr Media Suite<br/>Prowlarr :9696 | Sonarr :8989<br/>Radarr :7878 | FlareSolverr :8191"]
-            QBIT["qBittorrent 5.2.0<br/>Web :8080 | P2P :6881"]
-            IMMICH["Immich v2.7.5 Suite<br/>Web :2283 | ML | PG14+VectorChord | Valkey 9"]
-            MC["NeoForge 26.3 Manager<br/>Game :25565 | Web :8088"]
+            ARR["*arr Media Suite<br/>Prowlarr :9696 · Sonarr :8989<br/>Radarr :7878 · FlareSolverr :8191"]
+            QBIT["qBittorrent 5.2.0<br/>Web :8080 · P2P :6881"]
+            IMMICH["Immich v2.7.5 Suite<br/>Web :2283 · ML · PG14+VectorChord · Valkey 9"]
+            MC["NeoForge 26.3 Manager<br/>Game :25565 · Web :8088"]
         end
     end
 
-    LAN -->|"1000BASE-T (eno1)"| OS
-    WAN -->|"WireGuard Encrypted"| OS
+    LAN -->|1000BASE-T LAN| OS
+    WAN -->|WireGuard Encrypted| OS
     OS --- OMV
     OS --- MODS
-    NVME -->|"mover.sh (1-min cron, rsync)"| POOL
+    NVME -->|mover.sh 1-min rsync| POOL
     POOL --- D1
     POOL --- D2
     POOL --- D3
-    D1 -.->|"Daily 03:00 Sync + Scrub"| PARITY
-    D2 -.->|"Daily 03:00 Sync + Scrub"| PARITY
-    D3 -.->|"Daily 03:00 Sync + Scrub"| PARITY
+    D1 -.->|Daily 03:00 Sync| PARITY
+    D2 -.->|Daily 03:00 Sync| PARITY
+    D3 -.->|Daily 03:00 Sync| PARITY
     ARR --> QBIT
-    QBIT -->|"Atomic Hardlinks"| JELLY
-    Docker_Platform --- POOL
+    QBIT -->|Atomic Hardlinks| JELLY
+    JELLY --- POOL
+    IMMICH --- POOL
+    QBIT --- POOL
 ```
 
 ### Core Design Philosophy
@@ -390,11 +392,11 @@ During initial bring-up, Samba transfers plateaued at ~94 Mbps (~11 MB/s) instea
 
 ```mermaid
 flowchart LR
-    A["Initial Bottleneck<br/>~94 Mbps (~11 MB/s)"] --> B["Diagnostic<br/>ethtool eno1: 100BASE-TX"]
+    A["Initial Bottleneck<br/>approx. 94 Mbps / 11 MB/s"] --> B["Diagnostic<br/>ethtool eno1: 100BASE-TX"]
     B --> C["Root Cause<br/>Open/faulty pair in RJ45 plug"]
     C --> D["Remediation<br/>Re-crimped to TIA/EIA T568A"]
     D --> E["Link Restored<br/>1000BASE-T Full-Duplex"]
-    E --> F["iperf3 Verified<br/>930 Mbps (~115 MB/s)"]
+    E --> F["iperf3 Verified<br/>930 Mbps / 115 MB/s"]
 ```
 
 * **Interface:** Intel I219-LM (`eno1`), MAC `**:**:**:**:**:**`, `1000Mb/s` Full-Duplex, Wake-on-LAN `g` supported and active.
@@ -416,24 +418,24 @@ flowchart LR
 All remote access flows over encrypted WireGuard tunnels using **Tailscale `1.106.4`** (MagicDNS hostname `avk-vault.tail******.ts.net`, IP `100.*.*.*`) with a **default-deny, 4-tier RBAC ACL policy**. Zero ports are forwarded on the home router.
 
 ```mermaid
-graph LR
-    subgraph Clients ["Tailscale Mesh Clients (100.*.*.*)"]
+flowchart LR
+    subgraph Clients["Tailscale Mesh Clients - 100.*.*.*"]
         ADM["Tier 1: group:admin<br/>Admin-1, Admin-2"]
         FAM["Tier 2: group:family_and_immich<br/>Family-User-1, Family-User-2"]
         FRD["Tier 3: group:friends_no_immich<br/>Friend-User-*, autogroup:shared"]
         GST["Tier 4: group:guests<br/>Guest-User-*"]
     end
 
-    subgraph NAS_Ports ["avk-vault Services"]
-        MGMT["Admin / Mgmt<br/>SSH :22 | All Ports *"]
+    subgraph NAS_Ports["avk-vault Services"]
+        MGMT["Admin / Mgmt<br/>SSH :22 · All Ports"]
         OMV_UI["OMV Password UI<br/>HTTP :80"]
         SMB["Samba File Shares<br/>445, 139, 137, 138"]
         JF["Jellyfin Streaming<br/>HTTP :8096"]
         IMM["Immich Photos<br/>HTTP :2283"]
-        MC["Minecraft + Mods DL<br/>25565, 8099"]
+        MC["Minecraft and Mods DL<br/>25565, 8099"]
     end
 
-    ADM -->|"Full Access (*:*)"| MGMT
+    ADM -->|Full Access| MGMT
     ADM --> OMV_UI
     ADM --> SMB
     ADM --> JF
@@ -445,21 +447,21 @@ graph LR
     FAM --> JF
     FAM --> IMM
     FAM --> MC
-    FAM -.->|"Blocked"| MGMT
+    FAM -.->|Blocked| MGMT
 
     FRD --> OMV_UI
     FRD --> SMB
     FRD --> JF
     FRD --> MC
-    FRD -.->|"Blocked"| IMM
-    FRD -.->|"Blocked"| MGMT
+    FRD -.->|Blocked| IMM
+    FRD -.->|Blocked| MGMT
 
-    GST -->|"Read-only Guest share"| SMB
+    GST -->|Read-Only Guest| SMB
     GST --> MC
-    GST -.->|"Blocked"| OMV_UI
-    GST -.->|"Blocked"| JF
-    GST -.->|"Blocked"| IMM
-    GST -.->|"Blocked"| MGMT
+    GST -.->|Blocked| OMV_UI
+    GST -.->|Blocked| JF
+    GST -.->|Blocked| IMM
+    GST -.->|Blocked| MGMT
 ```
 
 | Tier / Group | Allowed Ports on `avk-vault` | Explicitly Blocked | Notes |
@@ -625,16 +627,16 @@ Jellyfin receives direct GPU device pass-through (`/dev/dri:/dev/dri`, exposing 
 
 ```mermaid
 flowchart LR
-    PROW["Prowlarr 2.6.5<br/>(:9696)"] -->|"Indexers"| SONARR["Sonarr 4.0.20<br/>(:8989 TV)"]
-    PROW -->|"Indexers"| RADARR["Radarr 6.4.4<br/>(:7878 Movies)"]
-    FLARE["FlareSolverr v3.5.2<br/>(127.0.0.1:8191)"] -.->|"Challenge Proxy"| PROW
-    SONARR -->|"tv category"| QBIT["qBittorrent 5.2.0<br/>(:8080 / :6881)"]
-    RADARR -->|"movie category"| QBIT
-    QBIT -->|"Downloads"| TORR["/data/torrents<br/>(MergerFS pool)"]
-    TORR -->|"Atomic Hardlink<br/>(Same Device & Inode)"| LIB["/data/jellyfin<br/>(MergerFS pool)"]
-    LIB --> JELLY["Jellyfin 10.11.8<br/>(:8096, QSV)"]
-    SONARR -.->|"Soft Delete"| RECY["/data/recycle-arr"]
-    RADARR -.->|"Soft Delete"| RECY
+    PROW["Prowlarr 2.6.5<br/>Port 9696"] -->|Indexers| SONARR["Sonarr 4.0.20<br/>Port 8989 TV"]
+    PROW -->|Indexers| RADARR["Radarr 6.4.4<br/>Port 7878 Movies"]
+    FLARE["FlareSolverr v3.5.2<br/>127.0.0.1:8191"] -.->|Challenge Proxy| PROW
+    SONARR -->|TV Category| QBIT["qBittorrent 5.2.0<br/>Ports 8080, 6881"]
+    RADARR -->|Movie Category| QBIT
+    QBIT -->|Downloads| TORR["Downloads: /data/torrents<br/>MergerFS Pool"]
+    TORR -->|Atomic Hardlinks| LIB["Library: /data/jellyfin<br/>MergerFS Pool"]
+    LIB --> JELLY["Jellyfin 10.11.8<br/>Port 8096 QSV"]
+    SONARR -.->|Soft Delete| RECY["Staging: /data/recycle-arr"]
+    RADARR -.->|Soft Delete| RECY
 ```
 
 * **DNS Consistency:** Every container on the `arr` bridge network explicitly sets `dns: [192.168.*.*, 1.1.1.1]` so internal/external resolution stays reliable.
@@ -744,12 +746,12 @@ Every enterprise HDD and RAM kit passed a structured burn-in procedure before en
 
 ```mermaid
 flowchart LR
-    A["Physical Check<br/>PCB, SATA Pins, Labels"] --> B["SMART Baseline<br/>POH & Error Counters"]
+    A["Physical Check<br/>PCB, SATA Pins, Labels"] --> B["SMART Baseline<br/>POH and Error Counters"]
     B --> C["SMART Short Test<br/>smartctl -t short"]
     C --> D["SMART Long Test<br/>smartctl -t long"]
     D --> E["Surface Burn-In<br/>badblocks -wsv"]
     E --> F["RAM Verification<br/>24h Memtest86+"]
-    F --> G["Format ext4 & Deploy"]
+    F --> G["Format ext4 and Deploy"]
 ```
 
 * **Acceptance Gates:** `Reallocated_Sector_Ct` (`ID 5`) = `0`, `Current_Pending_Sector` (`ID 197`) = `0`, `Offline_Uncorrectable` (`ID 198`) = `0`, and `UDMA_CRC_Error_Count` (`ID 199`) monitored for cable integrity.
